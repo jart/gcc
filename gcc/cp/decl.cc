@@ -64,6 +64,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "gcc-urlifier.h"
 #include "diagnostic-highlight-colors.h"
 #include "pretty-print-markup.h"
+#include "c-family/portcosmo.h"
 
 /* Possible cases of bad specifiers type used by bad_specifiers. */
 enum bad_spec_place {
@@ -10299,6 +10300,7 @@ cp_finish_decl (tree decl, tree init, bool init_const_expr_p,
       && !DECL_HARD_REGISTER (decl))
     targetm.lower_local_decl_alignment (decl);
 
+  if (flag_portcosmo) portcosmo_finish_decl(decl);
   invoke_plugin_callbacks (PLUGIN_FINISH_DECL, decl);
 }
 
@@ -20726,8 +20728,10 @@ finish_function (bool inline_p)
 	 && potential_constant_expression (DECL_SAVED_TREE (fndecl)));
 
   /* Invoke the pre-genericize plugin before we start munging things.  */
-  if (!processing_template_decl)
+  if (!processing_template_decl) {
+    if (flag_portcosmo) portcosmo_pre_genericize(fndecl); 
     invoke_plugin_callbacks (PLUGIN_PRE_GENERICIZE, fndecl);
+  }
 
   /* Fold away non-ODR usages of constants so that we don't need to
      try and stream them in modules if they're internal.  */
