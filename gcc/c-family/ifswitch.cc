@@ -176,6 +176,13 @@ tree internal_break_stmts(tree *tp, int *check_subtree, void *data) {
           *check_subtree = 0;
           break;
       case BREAK_STMT:
+        if (BREAK_NAME(*tp)) {
+          /* C2y `break name`. if it names this switch, then it was already
+           * rewritten by internal_named_break_stmts(). otherwise it targets
+           * some enclosing loop or switch, so it must be left alone. */
+          *check_subtree = 0;
+          break;
+        }
         swt->break_count += 1;
         /* replace the break statement with a goto to the end */
         *tp = build1(GOTO_EXPR, void_type_node, LABEL_EXPR_LABEL(swt->exit_label));
@@ -196,6 +203,23 @@ tree internal_break_stmts(tree *tp, int *check_subtree, void *data) {
         *check_subtree = 0;
   }
 
+  return NULL_TREE;
+}
+
+/* handles C2y labeled breaks, e.g. `foo: switch (x) { ... break foo; }`.
+ * unlike a plain break, these may be nested at any depth within loops
+ * and other switches, so internal_break_stmts() can't find them all. */
+struct swmod_named_ctx {
+    tree name;
+    tree exit_label;
+};
+
+tree internal_named_break_stmts(tree *tp, int *check_subtree, void *data) {
+  struct swmod_named_ctx *nmd = (struct swmod_named_ctx *)data;
+  if (TREE_CODE(*tp) == BREAK_STMT && BREAK_NAME(*tp) == nmd->name) {
+      *tp = build1(GOTO_EXPR, void_type_node, LABEL_EXPR_LABEL(nmd->exit_label));
+      *check_subtree = 0;
+  }
   return NULL_TREE;
 }
 
@@ -224,6 +248,10 @@ tree build_modded_switch_stmt(tree swexpr, SubContext *ctx) {
    * only need to worry about top-level break statements.
    */
   walk_tree_without_duplicates(&(mod.swbody), internal_case_labels, &mod);
+  if (SWITCH_STMT_NAME(swexpr)) {
+    struct swmod_named_ctx nmd = {SWITCH_STMT_NAME(swexpr), mod.exit_label};
+    walk_tree_without_duplicates(&(mod.swbody), internal_named_break_stmts, &nmd);
+  }
   walk_tree_without_duplicates(&(mod.swbody), internal_break_stmts, &mod);
 
   /* add all the if statements to the start of the switch body */
