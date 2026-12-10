@@ -104,6 +104,10 @@ void handle_pre_genericize(void *gcc_data, void *user_data) {
         t2 = DECL_SAVED_TREE(t);
         ctx->prev = NULL;
         walk_tree_without_duplicates(&t2, check_usage, ctx);
+        /* if the function body is nothing but a switch statement,
+         * then the root of the tree is what got rewritten. this
+         * happens in c++, which unwraps singleton statements. */
+        DECL_SAVED_TREE(t) = t2;
         /* now at this stage, all uses of our macros have been
          * fixed, INCLUDING case labels. Let's confirm that: */
         check_context_clear(ctx, MAX_LOCATION_T);
