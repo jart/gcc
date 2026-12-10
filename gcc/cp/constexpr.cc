@@ -11217,8 +11217,14 @@ cxx_eval_outermost_constant_expr (tree t, bool allow_non_constant,
       return r;
     }
 
-  /* Check we are not trying to return the wrong type.  */
-  if (!same_type_ignoring_top_level_qualifiers_p (type, TREE_TYPE (r)))
+  /* Check we are not trying to return the wrong type.  With -fportcosmo the
+     placeholder for a runtime constant is deliberately a wide integer, so that
+     it isn't truncated when the constant has a type such as short.  */
+  if (!same_type_ignoring_top_level_qualifiers_p (type, TREE_TYPE (r))
+      && !(flag_portcosmo
+	   && TREE_CODE (r) == INTEGER_CST
+	   && TREE_CODE (t) != INTEGER_CST
+	   && INTEGRAL_OR_ENUMERATION_TYPE_P (type)))
     {
       /* If so, this is not a constant expression.  */
       if (!allow_non_constant)
